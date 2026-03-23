@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PC Backend AI - Admin Dashboard</title>
+    <link rel="stylesheet" href="/static/admin/styles.css">
+</head>
+<body>
+    <div class="dashboard">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <div class="logo">🤖</div>
+                <div class="header-title">
+                    <h1>PC Backend AI</h1>
+                    <span class="subtitle">Admin Dashboard</span>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="connection-status" id="connectionStatus">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Connecting...</span>
+                </div>
+                <div class="server-info" id="serverInfo">
+                    <span class="server-address">--</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Stats Cards Row -->
+            <section class="stats-row">
+                <div class="stat-card">
+                    <div class="stat-icon cpu">💻</div>
+                    <div class="stat-content">
+                        <div class="stat-value" id="cpuUsage">--%</div>
+                        <div class="stat-label">CPU Usage</div>
+                        <div class="stat-bar">
+                            <div class="stat-bar-fill" id="cpuBar" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon memory">🧠</div>
+                    <div class="stat-content">
+                        <div class="stat-value" id="memoryUsage">--%</div>
+                        <div class="stat-label">Memory Usage</div>
+                        <div class="stat-bar">
+                            <div class="stat-bar-fill" id="memoryBar" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon gpu">🎮</div>
+                    <div class="stat-content">
+                        <div class="stat-value" id="gpuStatus">--</div>
+                        <div class="stat-label">GPU Status</div>
+                        <div class="stat-detail" id="gpuDetail">--</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon model">🧪</div>
+                    <div class="stat-content">
+                        <div class="stat-value" id="modelStatus">--</div>
+                        <div class="stat-label">AI Model</div>
+                        <div class="stat-detail" id="modelDetail">--</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Two Column Layout -->
+            <div class="content-grid">
+                <!-- Left Column: Jobs -->
+                <section class="panel jobs-panel">
+                    <div class="panel-header">
+                        <h2>📋 Job Queue</h2>
+                        <div class="panel-actions">
+                            <select id="jobStatusFilter" class="filter-select">
+                                <option value="">All Status</option>
+                                <option value="queued">Queued</option>
+                                <option value="processing">Processing</option>
+                                <option value="completed">Completed</option>
+                                <option value="failed">Failed</option>
+                                <option value="cancelled">Cancelled</option>
+                            </select>
+                            <button class="btn btn-secondary" onclick="refreshJobs()">🔄 Refresh</button>
+                        </div>
+                    </div>
+                    <div class="panel-content">
+                        <div class="job-stats" id="jobStats">
+                            <div class="job-stat queued">
+                                <span class="count">0</span>
+                                <span class="label">Queued</span>
+                            </div>
+                            <div class="job-stat processing">
+                                <span class="count">0</span>
+                                <span class="label">Processing</span>
+                            </div>
+                            <div class="job-stat completed">
+                                <span class="count">0</span>
+                                <span class="label">Completed</span>
+                            </div>
+                            <div class="job-stat failed">
+                                <span class="count">0</span>
+                                <span class="label">Failed</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Current Processing Status -->
+                        <div class="current-processing" id="currentProcessing" style="display: none;">
+                            <h3>🔄 Currently Processing</h3>
+                            <div class="processing-details">
+                                <div class="processing-task" id="processingTask">Initializing...</div>
+                                <div class="processing-image" id="processingImage"></div>
+                                <div class="processing-progress">
+                                    <div class="progress-bar-container">
+                                        <div class="progress-bar-fill" id="processingProgressBar" style="width: 0%"></div>
+                                    </div>
+                                    <div class="progress-text">
+                                        <span id="processingPercent">0%</span>
+                                        <span id="processingETA"></span>
+                                    </div>
+                                </div>
+                                <div class="processing-stats">
+                                    <span id="imagesProcessed">0</span> / <span id="totalImages">0</span> images
+                                    | Folder: <span id="currentFolder">-</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="jobs-list" id="jobsList">
+                            <div class="loading">Loading jobs...</div>
+                        </div>
+                        <div class="pagination" id="jobsPagination"></div>
+                    </div>
+                </section>
+
+                <!-- Right Column: Devices & Storage -->
+                <div class="right-column">
+                    <!-- Device Pairing -->
+                    <section class="panel pairing-panel">
+                        <div class="panel-header">
+                            <h2>🔗 Device Pairing</h2>
+                        </div>
+                        <div class="panel-content">
+                            <div class="pairing-status" id="pairingStatus">
+                                Waiting for pairing code...
+                            </div>
+                            <form id="pairingForm" class="pairing-form">
+                                <div class="input-group">
+                                    <label for="pairingCode">Pairing Code</label>
+                                    <input 
+                                        type="text" 
+                                        id="pairingCode" 
+                                        name="pairingCode" 
+                                        placeholder="000000"
+                                        maxlength="6"
+                                        pattern="[0-9]{6}"
+                                        required
+                                    >
+                                </div>
+                                <button type="submit" class="btn btn-primary" id="pairBtn">
+                                    Pair Device
+                                </button>
+                            </form>
+                        </div>
+                    </section>
+
+                    <!-- Paired Devices -->
+                    <section class="panel devices-panel">
+                        <div class="panel-header">
+                            <h2>📱 Paired Devices</h2>
+                            <span class="device-count" id="deviceCount">0 devices</span>
+                        </div>
+                        <div class="panel-content">
+                            <div class="devices-list" id="devicesList">
+                                <div class="empty-state">No devices paired</div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Storage Management -->
+                    <section class="panel storage-panel">
+                        <div class="panel-header">
+                            <h2>💾 Storage</h2>
+                        </div>
+                        <div class="panel-content">
+                            <div class="storage-info">
+                                <div class="storage-bar">
+                                    <div class="storage-bar-fill" id="storageBar" style="width: 0%"></div>
+                                </div>
+                                <div class="storage-details">
+                                    <span id="storageUsed">-- GB</span> / <span id="storageTotal">-- GB</span>
+                                </div>
+                            </div>
+                            <div class="storage-actions">
+                                <button class="btn btn-warning" onclick="cleanupStorage()">🧹 Cleanup Old Jobs</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Quick Actions -->
+                    <section class="panel actions-panel">
+                        <div class="panel-header">
+                            <h2>⚡ Quick Actions</h2>
+                        </div>
+                        <div class="panel-content">
+                            <div class="action-buttons">
+                                <button class="btn btn-primary" onclick="window.location.href='/docs'">📚 API Docs</button>
+                                <button class="btn btn-secondary" onclick="window.location.href='/static/index.html'">🔗 Pairing Page</button>
+                                <button class="btn btn-secondary" onclick="viewLogs()">📜 View Logs</button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <span>PC Backend AI System v0.1.0</span>
+            <span id="lastUpdate">Last updated: --</span>
+        </footer>
+    </div>
+
+    <!-- Modal for Logs -->
+    <div class="modal" id="logsModal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>📜 Recent Logs</h3>
+                <button class="modal-close" onclick="closeModal('logsModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <pre class="logs-content" id="logsContent">Loading...</pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Job Details -->
+    <div class="modal" id="jobModal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>📋 Job Details</h3>
+                <button class="modal-close" onclick="closeModal('jobModal')">&times;</button>
+            </div>
+            <div class="modal-body" id="jobModalContent">
+                Loading...
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal for Uploaded Images -->
+    <div class="modal" id="imagesModal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>🖼️ Uploaded Images</h3>
+                <button class="modal-close" onclick="closeModal('imagesModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="images-grid" id="imagesGrid">
+                    Loading images...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/admin/dashboard.js"></script>
+</body>
+</html>

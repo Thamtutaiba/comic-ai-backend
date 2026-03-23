@@ -1,0 +1,100 @@
+# WebSocket Reconnect Loop Fix
+
+## Vấn đề đã tìm ra:
+1. WebSocket bị đóng với code 1000 (normal closure) sau khi connect thành công
+2. Logic onclose handler sai: reconnect ngay cả khi code = 1000
+3. establishRemoteConnection() được gọi nhiều lần do connectionManager listeners
+4. handleBackendRestart() trigger mỗi lần fetchProvenance()
+
+## Các thay đổi cần làm:
+
+### 1. Fix onclose handler (dòng 389-392):
+```typescript
+// THAY ĐỔI TỪ:
+if (event.code !== 1000 || this.connectionState !== RemoteConnectionState.DISCONNECTED) {
+  this.scheduleReconnect();
+}
+
+// THÀNH:
+const shouldReconnect = 
+  event.code !== 1000 && 
+  event.code !== 1001 &&
+  this.connectionState !== RemoteConnectionState.DISCONNECTED;
+
+if (shouldReconnect) {
+  console.log('[RemoteAI] Abnormal closure detected, scheduling reconnect');
+  this.scheduleReconnect();
+} else {
+  console.log('[RemoteAI] Normal closure or already disconnected, not reconnecting');
+  if (event.code === 1000 && this.connectionState === RemoteConnectionState.READY) {
+    this.updateConnectionState(RemoteConnectionState.DISCONNECTED);
+  }
+}
+```
+
+### 2. Fix establishRemoteConnection() (thêm check ở đầu):
+```typescript
+// THÊM NGAY SAU dòng "if (this.isConnecting)":
+// Skip if already connected and WebSocket is open
+if (this.connectionState === RemoteConnectionState.READY && 
+    this.websocket?.readyState === WebSocket.OPEN) {
+  console.log('[RemoteAI] Already connected with open WebSocket, skipping reconnect');
+  return;
+}
+```
+
+### 3. Fix setupConnectionListener() (dòng 185-187):
+```typescript
+// THAY ĐỔI TỪ:
+if (status.isConnected && status.backend) {
+  this.establishRemoteConnection();
+}
+
+// THÀNH:
+if (status.isConnected && status.backend) {
+  if (this.connectionState !== RemoteConnectionState.READY || 
+      this.websocket?.readyState !== WebSocket.OPEN) {
+    this.establishRemoteConnection();
+  }
+}
+```
+
+### 4. Fix scheduleReconnect() (thêm check):
+```typescript
+// THÊM SAU dòng "if (this.connectionState === RemoteConnectionState.DISCONNECTED)":
+if (this.connectionState === RemoteConnectionState.READY && 
+    this.websocket?.readyState === WebSocket.OPEN) {
+  console.log('[RemoteAI] Skipping reconnect - already connected');
+  return;
+}
+
+// VÀ THÊM TRONG setTimeout callback:
+// Double-check we still need to reconnect
+if (this.connectionState === RemoteConnectionState.READY && 
+    this.websocket?.readyState === WebSocket.OPEN) {
+  console.log('[RemoteAI] Skipping scheduled reconnect - already connected');
+  return;
+}
+```
+
+### 5. Fix handleBackendRestart() (dòng 1651):
+```typescript
+// THAY ĐỔI ĐIỀU KIỆN TỪ:
+if (currentProvenance && 
+    currentProvenance.backend_id === newProvenance.backend_id &&
+    this.connectionState === RemoteConnectionState.READY) {
+
+// THÀNH:
+if (currentProvenance && 
+    currentProvenance.backend_id === newProvenance.backend_id &&
+    this.connectionState === RemoteConnectionState.READY &&
+    currentProvenance.transport === 'ws') { // Only if we had a WS connection before
+```
+
+## Nguyên nhân gốc:
+WebSocket bị đóng với code 1000 có thể do:
+1. Server timeout (không có trong logs)
+2. Client đang close ở đâu đó (cần kiểm tra thêm)
+3. Network issue tạm thời
+
+Với các fix trên, ít nhất reconnect loop sẽ dừng lại.

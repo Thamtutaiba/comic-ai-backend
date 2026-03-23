@@ -1,0 +1,32 @@
+﻿# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.hypothesis/
+
+# Virtual environments
+venv/
+venv311/
+venv312/
+
+# Data & DB
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Logs
+logs/
+
+# Temp
+temp/
+
+# Large binary files
+*.whl
+
+# Env
+.env
+
+# IDE
+.vscode/

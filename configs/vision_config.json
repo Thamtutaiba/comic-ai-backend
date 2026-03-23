@@ -1,0 +1,6 @@
+{
+  "llava_model": "C:\\Users\\conan\\.cache\\pc-backend-models\\bakllava-1-q4_k_m.gguf",
+  "clip_model": "C:\\Users\\conan\\.cache\\pc-backend-models\\mmproj-model-f16.gguf",
+  "vision_enabled": true,
+  "uncensored": true
+}
